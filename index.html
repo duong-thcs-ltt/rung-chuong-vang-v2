@@ -372,6 +372,19 @@ input[type=range] {
 .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gray); display: inline-block; }
 .status-dot.ok { background: var(--correct); box-shadow: 0 0 8px var(--correct); }
 .status-dot.err { background: var(--wrong); box-shadow: 0 0 8px var(--wrong); }
+.manual-q-card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 1rem; }
+.manual-q-card:hover { border-color: var(--gold); }
+.manual-q-header { display:flex; align-items:center; gap:0.6rem; margin-bottom:0.8rem; font-weight:700; color:var(--gold); }
+.manual-q-input { width:100%; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.15); border-radius:8px; padding:0.6rem 0.8rem; color:white; font-size:0.9rem; margin-bottom:0.6rem; resize:vertical; }
+.manual-q-input:focus { border-color:var(--gold); outline:none; }
+.manual-ans-row { display:grid; grid-template-columns:auto 1fr auto; gap:0.5rem; align-items:center; margin-bottom:0.4rem; }
+.manual-ans-label { width:28px; height:28px; border-radius:50%; display:flex;align-items:center;justify-content:center; font-weight:700; font-size:0.82rem; flex-shrink:0; }
+.manual-ans-label.A { background:#3498db22; color:#3498db; border:1px solid #3498db55; }
+.manual-ans-label.B { background:#2ecc7122; color:#2ecc71; border:1px solid #2ecc7155; }
+.manual-ans-label.C { background:#e67e2222; color:#e67e22; border:1px solid #e67e2255; }
+.manual-ans-label.D { background:#9b59b622; color:#9b59b6; border:1px solid #9b59b655; }
+.manual-correct-btn { width:28px; height:28px; border-radius:50%; border:2px solid rgba(255,255,255,0.2); background:transparent; cursor:pointer; font-size:0.7rem; display:flex;align-items:center;justify-content:center; transition:all 0.2s; flex-shrink:0; }
+.manual-correct-btn.selected { background:var(--correct); border-color:var(--correct); color:white; box-shadow:0 0 8px var(--correct); }
 
 .btn-primary {
   width: 100%; padding: 0.9rem;
@@ -785,6 +798,7 @@ input[type=range] {
   .comp-body { grid-template-columns: 1fr; padding: 0.5rem; }
 }
 </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
 <div class="stars-bg"></div>
@@ -829,6 +843,7 @@ input[type=range] {
   <div class="setup-tabs">
     <button class="tab-btn active" onclick="switchTab('tab-config')">⚙️ Cấu hình</button>
     <button class="tab-btn" onclick="switchTab('tab-ai')">🤖 AI Câu hỏi</button>
+    <button class="tab-btn" onclick="switchTab('tab-manual')">✍️ Nhập tay</button>
     <button class="tab-btn" onclick="switchTab('tab-local')">🗺️ Địa phương</button>
     <button class="tab-btn" onclick="switchTab('tab-preview')">👁️ Xem trước</button>
   </div>
@@ -959,6 +974,41 @@ input[type=range] {
         <div class="loading-bar" id="genBar" style="display:none"><div class="loading-fill" id="genFill" style="width:0%"></div></div>
         <button class="btn-primary" id="genBtn" onclick="generateQuestions()">🤖 SINH CÂU HỎI BẰNG AI</button>
         <div id="qPreviewArea" style="margin-top:1rem"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB NHẬP TAY -->
+  <div class="tab-content" id="tab-manual">
+    <div class="setup-grid">
+      <div class="card" style="grid-column:span 2">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.8rem;margin-bottom:1rem">
+          <h3 style="margin:0">✍️ Nhập câu hỏi thủ công</h3>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+            <button class="btn-secondary" onclick="addManualQuestion()" style="font-size:0.82rem;padding:0.4rem 0.9rem">➕ Thêm câu hỏi</button>
+            <button class="btn-secondary" onclick="saveManualToFile()" style="font-size:0.82rem;padding:0.4rem 0.9rem">💾 Lưu file JSON</button>
+            <label style="cursor:pointer">
+              <input type="file" accept=".json" onchange="loadManualFromFile(event)" style="display:none">
+              <span class="btn-secondary" style="font-size:0.82rem;padding:0.4rem 0.9rem;display:inline-block">📂 Tải file JSON</span>
+            </label>
+            <label style="cursor:pointer">
+              <input type="file" accept=".xlsx,.xls,.csv" onchange="loadManualFromExcel(event)" style="display:none">
+              <span class="btn-secondary" style="font-size:0.82rem;padding:0.4rem 0.9rem;display:inline-block;background:linear-gradient(135deg,#1a7a3a,#27ae60);border-color:#27ae60">📊 Tải file Excel</span>
+            </label>
+            <button class="btn-secondary" onclick="clearAllManual()" style="font-size:0.82rem;padding:0.4rem 0.9rem;color:#e74c3c">🗑️ Xóa tất cả</button>
+            <button class="btn-secondary" onclick="downloadExcelTemplate()" style="font-size:0.82rem;padding:0.4rem 0.9rem;color:var(--gold)">📥 Tải mẫu Excel</button>
+          </div>
+        </div>
+        <p style="color:var(--gray);font-size:0.82rem;margin-bottom:0.5rem">Nhập câu hỏi trực tiếp bên dưới. Bộ câu hỏi nhập tay sẽ <strong>thay thế</strong> câu hỏi AI đã sinh.</p>
+        <div style="background:rgba(39,174,96,0.08);border:1px solid rgba(39,174,96,0.25);border-radius:8px;padding:0.7rem 1rem;margin-bottom:1rem;font-size:0.8rem;color:#a8e6c0">
+          📊 <strong>Định dạng Excel:</strong> Cột A: STT &nbsp;|&nbsp; B: Câu hỏi &nbsp;|&nbsp; C: Đáp án 1 &nbsp;|&nbsp; D: Đáp án 2 &nbsp;|&nbsp; E: Đáp án 3 &nbsp;|&nbsp; F: Đáp án 4 &nbsp;|&nbsp; G: Đáp án đúng (ghi <strong>1, 2, 3 hoặc 4</strong>) &nbsp;|&nbsp; Hàng 1 là tiêu đề, dữ liệu từ hàng 2.
+          &nbsp;&nbsp;<a onclick="downloadExcelTemplate()" style="color:var(--gold);cursor:pointer;text-decoration:underline">📥 Tải file mẫu</a>
+        </div>
+        <div id="manualQList" style="display:flex;flex-direction:column;gap:1rem"></div>
+        <div style="margin-top:1rem;display:flex;gap:0.8rem;align-items:center;flex-wrap:wrap">
+          <button class="btn-primary" onclick="applyManualQuestions()" style="padding:0.6rem 1.5rem">✅ ÁP DỤNG VÀO CUỘC THI</button>
+          <span id="manualStatus" style="font-size:0.85rem;color:var(--gray)">Chưa có câu hỏi nào.</span>
+        </div>
       </div>
     </div>
   </div>
@@ -1203,6 +1253,7 @@ const PROVINCES = [
 ];
 
 // ===== STATE =====
+let manualQuestions = JSON.parse(localStorage.getItem('rcv_manual_questions') || '[]');
 let state = {
   grade: 6, selectedSubjects: [], selectedLessons: [],
   numQ: 15, timePerQ: 30, gameMode: 'eliminate',
@@ -1316,12 +1367,124 @@ function refreshSetupUI() {
 }
 
 function switchTab(tabId) {
+  if(tabId==='tab-manual') { setTimeout(renderManualList, 50); }
   document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.getElementById(tabId).classList.add('active');
   event.target.classList.add('active');
   if (tabId === 'tab-preview') renderPreview();
 }
+
+// ===== MANUAL QUESTIONS =====
+function saveManualLocal() {
+  localStorage.setItem('rcv_manual_questions', JSON.stringify(manualQuestions));
+}
+
+function escHTML(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function renderManualList() {
+  const list = document.getElementById('manualQList');
+  const status = document.getElementById('manualStatus');
+  if (!list) return;
+  if (!manualQuestions.length) {
+    list.innerHTML = `<div style="text-align:center;color:var(--gray);padding:2rem;border:2px dashed rgba(255,255,255,0.1);border-radius:10px"><div style="font-size:2rem;margin-bottom:0.5rem">✍️</div><div>Chưa có câu hỏi nào. Nhấn <strong>➕ Thêm câu hỏi</strong> để bắt đầu.</div></div>`;
+    status.textContent = 'Chưa có câu hỏi nào.';
+    return;
+  }
+  status.textContent = `Có ${manualQuestions.length} câu hỏi sẵn sàng.`;
+  list.innerHTML = manualQuestions.map((q, i) => `
+    <div class="manual-q-card" id="mqcard-${i}">
+      <div class="manual-q-header">
+        <span>Câu ${i+1}</span>
+        <button onclick="removeManualQ(${i})" style="margin-left:auto;background:transparent;border:none;color:#e74c3c;cursor:pointer;font-size:0.85rem">🗑️ Xóa</button>
+      </div>
+      <textarea class="manual-q-input" rows="2" placeholder="Nhập câu hỏi..." onchange="updateManualQ(${i},'question',this.value)">${escHTML(q.question)}</textarea>
+      ${['A','B','C','D'].map((lbl,ai) => `
+      <div class="manual-ans-row">
+        <div class="manual-ans-label ${lbl}">${lbl}</div>
+        <input class="manual-q-input" style="margin:0" placeholder="Đáp án ${lbl}..." value="${escHTML(q.options[ai]||'')}" onchange="updateManualQ(${i},'opt${ai}',this.value)">
+        <button class="manual-correct-btn ${q.correct===ai?'selected':''}" onclick="setManualCorrect(${i},${ai})" title="Đánh dấu đúng">✓</button>
+      </div>`).join('')}
+      <div style="font-size:0.78rem;color:var(--gray);margin-top:0.3rem">
+        ${q.correct>=0 ? `✅ Đáp án đúng: <strong style="color:var(--correct)">${['A','B','C','D'][q.correct]}</strong>` : '<span style="color:#e74c3c">⚠️ Chưa chọn đáp án đúng</span>'}
+      </div>
+    </div>`).join('');
+}
+
+function addManualQuestion() {
+  manualQuestions.push({ question:'', options:['','','',''], correct:-1, slogan:'' });
+  saveManualLocal(); renderManualList();
+  setTimeout(()=>{ const cards=document.querySelectorAll('.manual-q-card'); if(cards.length) cards[cards.length-1].scrollIntoView({behavior:'smooth',block:'nearest'}); },100);
+}
+
+function removeManualQ(i) {
+  manualQuestions.splice(i,1); saveManualLocal(); renderManualList();
+}
+
+function updateManualQ(i, field, val) {
+  if(field==='question') manualQuestions[i].question=val;
+  else if(field.startsWith('opt')) manualQuestions[i].options[parseInt(field.slice(3))]=val;
+  saveManualLocal();
+}
+
+function setManualCorrect(i, ai) {
+  manualQuestions[i].correct=ai; saveManualLocal();
+  const card=document.getElementById(`mqcard-${i}`);
+  if(card){
+    card.querySelectorAll('.manual-correct-btn').forEach((btn,bi)=>btn.classList.toggle('selected',bi===ai));
+    const lbl=card.querySelector('div[style*="color:var(--gray)"]');
+    if(lbl) lbl.innerHTML = `✅ Đáp án đúng: <strong style="color:var(--correct)">${['A','B','C','D'][ai]}</strong>`;
+  }
+  const status=document.getElementById('manualStatus');
+  if(status) status.textContent = `Có ${manualQuestions.length} câu hỏi sẵn sàng.`;
+}
+
+function saveManualToFile() {
+  if(!manualQuestions.length){ showToast('⚠️ Chưa có câu hỏi nào!'); return; }
+  const blob=new Blob([JSON.stringify({questions:manualQuestions},null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`cauhoi_rungchuongvang_${Date.now()}.json`; a.click();
+  showToast('💾 Đã lưu file JSON!');
+}
+
+function loadManualFromFile(e) {
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const data=JSON.parse(ev.target.result);
+      if(data.questions && Array.isArray(data.questions)){
+        manualQuestions=data.questions; saveManualLocal(); renderManualList();
+        showToast(`✅ Đã tải ${manualQuestions.length} câu hỏi!`);
+      } else { showToast('❌ File không đúng định dạng!'); }
+    } catch(err){ showToast('❌ Không đọc được file JSON!'); }
+  };
+  reader.readAsText(file);
+  e.target.value='';
+}
+
+function clearAllManual() {
+  if(!manualQuestions.length){ showToast('⚠️ Chưa có câu hỏi nào!'); return; }
+  if(!confirm(`Xóa tất cả ${manualQuestions.length} câu hỏi?`)) return;
+  manualQuestions=[]; saveManualLocal(); renderManualList();
+  showToast('🗑️ Đã xóa tất cả câu hỏi!');
+}
+
+function applyManualQuestions() {
+  const valid = manualQuestions.filter(q => q.question.trim() && q.options.every(o=>o.trim()) && q.correct>=0);
+  if(!valid.length){ showToast('⚠️ Không có câu hỏi hợp lệ! Kiểm tra lại nội dung và đáp án đúng.'); return; }
+  const invalid = manualQuestions.length - valid.length;
+  state.questions = valid.map(q => ({
+    question: q.question, options: q.options, correct: q.correct,
+    slogan: q.slogan || '⭐ Câu hỏi từ giáo viên'
+  }));
+  const msg = invalid>0 ? `✅ Áp dụng ${valid.length} câu (bỏ qua ${invalid} câu chưa hoàn chỉnh)!` : `✅ Áp dụng ${valid.length} câu hỏi vào cuộc thi!`;
+  showToast(msg);
+  const status=document.getElementById('manualStatus');
+  if(status) status.textContent = `✅ Đã áp dụng ${valid.length} câu vào cuộc thi!`;
+  document.querySelectorAll('.tab-btn')[4].click();
+}
+
 
 function selectGrade(g) {
   state.grade = g;
@@ -2110,6 +2273,98 @@ window.addEventListener('load', () => {
   setTimeout(() => selectProvince('Tây Ninh'), 100);
   setTimeout(() => updateSchoolInfo(), 200);
 });
+
+// ===== EXCEL IMPORT =====
+window.loadManualFromExcel = function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = new Uint8Array(ev.target.result);
+      const wb = XLSX.read(data, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      if (rows.length < 2) { showToast('❌ File không có dữ liệu!'); return; }
+
+      const imported = [];
+      const errors = [];
+
+      // Skip header row (row 0), col A=STT, B=question, C-F=options, G=correct(1-4)
+      for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        // col A (index 0) = STT, skip it
+        const question = String(row[1] || '').trim();
+        const optA = String(row[2] || '').trim();
+        const optB = String(row[3] || '').trim();
+        const optC = String(row[4] || '').trim();
+        const optD = String(row[5] || '').trim();
+        const correctRaw = String(row[6] || '').trim();
+
+        if (!question && !optA && !optB && !optC && !optD) continue; // skip empty rows
+
+        // Accept 1/2/3/4 or A/B/C/D
+        const correctMap = { '1': 0, '2': 1, '3': 2, '4': 3, 'A': 0, 'B': 1, 'C': 2, 'D': 3 };
+        const correct = correctMap[correctRaw.toUpperCase()] !== undefined ? correctMap[correctRaw.toUpperCase()] : -1;
+
+        if (!question) { errors.push(`Hàng ${i+1}: Thiếu câu hỏi (cột B)`); continue; }
+        if (!optA || !optB || !optC || !optD) { errors.push(`Hàng ${i+1}: Thiếu đáp án (cột C-F)`); continue; }
+        if (correct < 0) { errors.push(`Hàng ${i+1}: Đáp án đúng không hợp lệ (cột G phải là 1/2/3/4)`); continue; }
+
+        imported.push({ question, options: [optA, optB, optC, optD], correct, slogan: '' });
+      }
+
+      if (!imported.length) {
+        let msg = '❌ Không import được câu nào!';
+        if (errors.length) msg += '\n' + errors.slice(0,3).join('\n');
+        showToast(msg); return;
+      }
+
+      // Merge into existing or replace
+      const action = imported.length > 0 && manualQuestions.length > 0
+        ? confirm(`Đã có ${manualQuestions.length} câu hỏi.\n\nNhấn OK để THAY THẾ bằng ${imported.length} câu từ Excel.\nNhấn Hủy để THÊM VÀO danh sách hiện có.`)
+        : true;
+
+      if (action) {
+        manualQuestions = imported;
+      } else {
+        manualQuestions = [...manualQuestions, ...imported];
+      }
+
+      saveManualLocal();
+      renderManualList();
+
+      let msg = `✅ Import ${imported.length} câu từ Excel!`;
+      if (errors.length) msg += ` (Bỏ qua ${errors.length} hàng lỗi)`;
+      showToast(msg);
+
+    } catch(err) {
+      showToast('❌ Lỗi đọc file Excel: ' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+  e.target.value = '';
+};
+
+window.downloadExcelTemplate = function() {
+  if (typeof XLSX === 'undefined') { showToast('⚠️ Thư viện Excel chưa tải xong, thử lại!'); return; }
+  const wb = XLSX.utils.book_new();
+  const data = [
+    ['STT', 'Câu hỏi', 'Đáp án 1', 'Đáp án 2', 'Đáp án 3', 'Đáp án 4', 'Đáp án đúng (1/2/3/4)'],
+    [1, 'Thủ đô của Việt Nam là gì?', 'TP. Hồ Chí Minh', 'Hà Nội', 'Đà Nẵng', 'Huế', 2],
+    [2, 'Sông dài nhất Việt Nam là sông nào?', 'Sông Đồng Nai', 'Sông Hồng', 'Sông Mekong', 'Sông Đà', 3],
+    [3, 'Việt Nam có bao nhiêu tỉnh thành sau sáp nhập 2025?', '34', '58', '63', '68', 1],
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  ws['!cols'] = [
+    {wch: 6}, {wch: 50}, {wch: 20}, {wch: 20}, {wch: 20}, {wch: 20}, {wch: 22}
+  ];
+
+  XLSX.utils.book_append_sheet(wb, ws, 'CauHoi');
+  XLSX.writeFile(wb, 'mau_cauhoi_rungchuongvang.xlsx');
+  showToast('📥 Đã tải file mẫu Excel!');
+};
 </script>
 </body>
 </html>
